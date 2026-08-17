@@ -29,7 +29,7 @@ app.use(cors())
 mongoose.connect('mongodb+srv://dawar:dawar@cluster0.svmizih.mongodb.net/');
 
 // mongoose.connect('mongodb+srv://dawar:dawar@cluster0.svmizih.mongodb.net/');
-// mongoose.connect('mongodb://127.0.0.1/ret');
+// mongoose.connect('mongodb://127.0.0.1/ret');s
 
   // mongoose.connect('mongodb+srv://dawar:dawar@cluster0.51eap22.mongodb.net');
 
