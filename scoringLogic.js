@@ -1139,8 +1139,21 @@ if (miles <= 100) return -5;
 return -10;
 }
 
+function sendProgress(onProgress, message) {
+  if (typeof onProgress === 'function') {
+    onProgress(message);
+  }
+}
 
-async function processEmployees(employees, user, inputFileName, recordCount) {
+async function processEmployees(  employees,
+  user,
+  inputFileName,
+  recordCount,
+  onProgress = null) {
+    sendProgress(
+      onProgress,
+      `Started scoring ${employees.length} records`
+    );
 console.log('\n' + '='.repeat(60));
 console.log(`[PROCESS START] Total employees to process: ${employees.length}`);
 console.log(`[PROCESS START] Input file: ${inputFileName}`);
@@ -1155,6 +1168,10 @@ const results = [];
 for (const [empIndex, emp] of employees.entries()) {
 console.log('\n' + '-'.repeat(50));
 console.log(`[EMP ${empIndex + 1}/${employees.length}] Starting processing...`);
+sendProgress(
+  onProgress,
+  `Employee ${empIndex + 1}/${employees.length}: starting`
+);
 
 try {
 let totalCategoryScore = 0;
@@ -1171,6 +1188,10 @@ continue;
 }
 
 console.log(`[EMP ${empIndex + 1}] 👤 Name: ${employeeName}`);
+sendProgress(
+  onProgress,
+  `${employeeName}: input data extracted`
+);
 
 
 
@@ -1330,9 +1351,18 @@ continue;
 
 await sleep(1000);
 
+sendProgress(
+  onProgress,
+  `${employeeName}: looking up enriched social profile`
+);
+
 const enrichedProfile = getEnrichedProfile(email);
 console.log(`[EMP ${empIndex + 1}] 🗂 enrichedData lookup for "${email}":`, enrichedProfile);
 if (!enrichedProfile) {
+  sendProgress(
+    onProgress,
+    `${employeeName}: skipped because no enriched profile was found`
+  );
 console.log(`[EMP ${empIndex + 1}] ❌ SKIP - No enrichedData entry found for email`);
 // await saveIncompleteRecordToAirtable(emp, {
 // noSocialMedia: true,
@@ -1419,6 +1449,10 @@ console.log(`[EMP ${empIndex + 1}] 📡 Social media to scrape:`, JSON.stringify
 
 const hasFacebook = !!(socialMedia.facebook_username);
 
+sendProgress(
+  onProgress,
+  `${employeeName}: fetching social media posts`
+);
 
 const { posts: allPosts, rapidApiErrors } = await fetchAllSocialMediaPosts(socialMedia); // CHANGED
 console.log(`[EMP ${empIndex + 1}] 📝 Total posts to analyze: ${allPosts.length}`);
@@ -1515,7 +1549,10 @@ if (category === 'General') {
 categoryScores[frontendKey] = normalizedScore;
 totalCategoryScore += normalizedScore;
 validCategories++;
-
+sendProgress(
+  onProgress,
+  `${employeeName}: ${frontendKey} score ${normalizedScore} from ${keywordsMatched} keyword matches`
+);
 }
 
 console.log(`[FINAL categoryScores]`, JSON.stringify(categoryScores));
@@ -1531,7 +1568,12 @@ const overallScore = nonZeroScores.length > 0
 console.log("data")
 console.log(categoryScores)
 console.log(overallScore)
+sendProgress(
+  onProgress,
+  `${employeeName}: overall category score calculated as ${overallScore}`
+);
 let startDateKey = '';
+
 let startDateValue = '';
 
 if (emp['Original Hire']) {
@@ -1561,6 +1603,12 @@ const familyPoints = calculateFamilyPoints(familyScore);
 const retentionScore = agePoints + distancePoints + tenurePoints + turnoverPoints + financePoints + schedulePoints + wlbPoints + familyPoints;
 const rightFitCandidate = calculateRightFit(retentionScore);
 
+sendProgress(
+  onProgress,
+  `${employeeName}: retention score ${retentionScore}; right fit ${
+    rightFitCandidate ? 'yes' : 'no'
+  }`
+);
 let employeeData = {
 name: emp['Employee Name (Last Suffix, First MI)'] || 'N/A',
 email: emp['E-mail Address'] || 'N/A',
@@ -1615,11 +1663,19 @@ await PreHireRetentionData.findOneAndUpdate(
 employeeData,
 { upsert: true, new: true }
 );
+sendProgress(
+  onProgress,
+  `${employeeName}: scoring result saved to database`
+);
 } else {
 await RetentionData.findOneAndUpdate(
 { email: employeeData.email },
 employeeData,
 { upsert: true, new: true }
+);
+sendProgress(
+  onProgress,
+  `${employeeName}: scoring result saved to database`
 );
 }
 
@@ -1668,7 +1724,10 @@ console.log(`Error saving default result to database: ${dbError.message}`);
 console.log("RESULTS AFTER FAILING")
 console.log(results)
 const passcode = generateUniquePasscode();
-
+sendProgress(
+  onProgress,
+  `Scoring complete: ${results.length} results generated`
+);
 const outputFileName = `/tmp/public/files/output_${Date.now()}.xlsx`;
 const outputPath = await generateOutputFile(results, outputFileName);
 
@@ -2232,7 +2291,7 @@ function validatePreHireColumns(candidates) {
   }
 }
 
-async function processPreHireCandidates(candidates, user, inputFileName, recordCount) {
+async function processPreHireCandidates(candidates, user, inputFileName, recordCount,onProgress) {
 console.log("PREHIRE YES");
 
 validatePreHireColumns(candidates);
@@ -2258,8 +2317,7 @@ const mappedCandidates = candidates.map(emp => ({
   'Salary Range': '',
   isPreHire: true,
 }));
-
-return processEmployees(mappedCandidates, user, inputFileName, recordCount);
+return processEmployees(mappedCandidates, user, inputFileName, recordCount, onProgress);
 }
 
 

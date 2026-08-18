@@ -29,7 +29,40 @@ app.use(cors())
 mongoose.connect('mongodb+srv://dawar:dawar@cluster0.svmizih.mongodb.net/');
 
 // mongoose.connect('mongodb+srv://dawar:dawar@cluster0.svmizih.mongodb.net/');
-// mongoose.connect('mongodb://127.0.0.1/ret');s
+// mongoose.connect('mongodb://127.0.0.1/ret');
+
+
+const enrichProgress = new Map();
+function updateEnrichProgress(progressId, message, status = 'running') {
+  if (!progressId) return;
+  const current = enrichProgress.get(progressId) || {
+    status: 'running',
+    steps: [],
+  };
+  current.status = status;
+  current.steps.push({
+    message,
+    time: new Date().toISOString(),
+  });
+  enrichProgress.set(progressId, current);
+  // Remove completed jobs after 10 minutes.
+  if (status === 'completed' || status === 'failed') {
+    setTimeout(() => {
+      enrichProgress.delete(progressId);
+    }, 10 * 60 * 1000);
+  }
+}
+// The frontend polls this endpoint while /api/enrich is running.
+app.get('/api/enrich-progress/:progressId', middleware, (req, res) => {
+  const progress = enrichProgress.get(req.params.progressId);
+  if (!progress) {
+    return res.status(404).json({
+      status: 'waiting',
+      steps: [],
+    });
+  }
+  return res.json(progress);
+});
 
   // mongoose.connect('mongodb+srv://dawar:dawar@cluster0.51eap22.mongodb.net');
 
@@ -62,19 +95,47 @@ app.use('/api',paymentRoutes)
 app.use('/api',invoiceRoutes)    
 app.use('/api',bulkuploadRoutes)
 app.post('/api/enrich', upload.single('employeeFile'), middleware, async (req, res) => {
-  let filePath = req.file.path;
+  let filePath;
+  const progressId = req.body?.progressId;
+
+  const reportScoringProgress = (message) => {
+    updateEnrichProgress(
+      progressId,
+      `[Scoring Logic] ${message}`
+    );
+  };
+
 
   try {
     if (!req.file) {
+      updateEnrichProgress(progressId, 'No file was uploaded', 'failed');
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
+    filePath = req.file.path;
+
+    updateEnrichProgress(
+      progressId,
+      `Received file: ${req.file.originalname}`
+    );
+
     const { creditsUsed, paymentIntentId, recordCount } = req.body;
+
+    updateEnrichProgress(progressId, 'Verifying account and available credits');
     let user = await usermodel.findOne({ _id: req.user._id });
 
     if (user.credits < creditsUsed) {
+      updateEnrichProgress(
+        progressId,
+        'Insufficient credits',
+        'failed'
+      );
+    
       return res.status(400).json({ error: 'Insufficient credits' });
     }
+    
+    updateEnrichProgress(progressId, 'Account and credits verified');
+
 
     console.log('Credits to deduct:', creditsUsed);
 
@@ -111,19 +172,59 @@ app.post('/api/enrich', upload.single('employeeFile'), middleware, async (req, r
     const isPreHire = req.body.isPreHire === 'true';
 
     if (fileExt === 'csv') {
+      updateEnrichProgress(progressId, 'Reading CSV file');
+    
       fs.createReadStream(filePath)
-      .pipe(csv())
+        .pipe(csv())
       .on('data', (row) => employees.push(row))
       .on('end', async () => {
         try {
+          updateEnrichProgress(
+            progressId,
+            `Parsed ${employees.length} ${isPreHire ? 'candidate' : 'employee'} records`
+          );
+      
+          updateEnrichProgress(
+            progressId,
+            isPreHire
+              ? 'Running pre-hire validation and scoring'
+              : 'Running current staff scoring'
+          );
+      
           const { results, passcode } = isPreHire
-            ? await scoring.processPreHireCandidates(employees, req.user, inputFileName, recordCount)
-            : await scoring.processEmployees(employees, req.user, inputFileName, recordCount);
+  ? await scoring.processPreHireCandidates(
+      employees,
+      req.user,
+      inputFileName,
+      recordCount,
+      reportScoringProgress
+    )
+  : await scoring.processEmployees(
+      employees,
+      req.user,
+      inputFileName,
+      recordCount,
+      reportScoringProgress
+    );
+
+      
+          updateEnrichProgress(progressId, 'Scoring and database processing completed');
           cleanup(filePath);
           if (results.length === 0) {
             return res.status(400).json({ error: 'Something went wrong please try again' });
           }
-          return res.json({ results: mapResults(results), passcode });
+          const mappedResults = mapResults(results);
+
+          updateEnrichProgress(
+            progressId,
+            `Prepared ${mappedResults.length} results for the client`,
+            'completed'
+          );
+          
+          return res.json({
+            results: mappedResults,
+            passcode,
+          });
         } catch (error) {
           cleanup(filePath);
           console.error('Error processing CSV file:', error);
@@ -139,25 +240,63 @@ app.post('/api/enrich', upload.single('employeeFile'), middleware, async (req, r
         return res.status(500).json({ error: 'Error reading file' });
       });
     } else if (fileExt === 'xlsx') {
+      updateEnrichProgress(progressId, 'Reading Excel file');
+
       const workbook = xlsx.readFile(filePath);
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const data = xlsx.utils.sheet_to_json(worksheet);
-    
+      updateEnrichProgress(
+        progressId,
+        `Parsed ${data.length} ${isPreHire ? 'candidate' : 'employee'} records`
+      );
+      
+      updateEnrichProgress(
+        progressId,
+        isPreHire
+          ? 'Running pre-hire validation and scoring'
+          : 'Running current staff scoring'
+      );
       const { results, passcode } = isPreHire
-        ? await scoring.processPreHireCandidates(data, req.user._id, inputFileName, recordCount)
-        : await scoring.processEmployees(data, req.user._id, inputFileName, recordCount);
+      ? await scoring.processPreHireCandidates(
+          data,
+          req.user._id,
+          inputFileName,
+          recordCount,
+          reportScoringProgress
+        )
+      : await scoring.processEmployees(
+          data,
+          req.user._id,
+          inputFileName,
+          recordCount,
+          reportScoringProgress
+        );
+
+        updateEnrichProgress(progressId, 'Scoring and database processing completed');
       cleanup(filePath);
       if (results.length === 0) {
         return res.status(400).json({ error: 'Something went wrong please try again' });
       }
-      return res.json({ results: mapResults(results), passcode });
+      const mappedResults = mapResults(results);
+
+      updateEnrichProgress(
+        progressId,
+        `Prepared ${mappedResults.length} results for the client`,
+        'completed'
+      );
+      
+      return res.json({
+        results: mappedResults,
+        passcode,
+      });
     } else {
       cleanup(filePath);
       res.status(400).json({ error: 'Unsupported file type' });
     }
     
   } catch (error) {
+    updateEnrichProgress(progressId, 'Backend processing failed', 'failed');
     cleanup(filePath);
   console.error('Error processing file:', error);
   if (error.name === 'PreHireValidationError') {
