@@ -164,7 +164,40 @@ app.post('/api/enrich', upload.single('employeeFile'), middleware, async (req, r
       termDate: emp.termDate || emp.termination_date || '',
       retentionScore: emp.retentionScore || 0,
       rightFitCandidate: emp.rightFitCandidate ?? (emp.retentionScore || 0) >= 20,
+      // NEW: carry through whatever financial inputs the source row/DB record
+      // actually has, so FinancialImpactDashboard isn't 100% benchmark-driven.
+      // Any field left undefined here correctly falls back to benchmark in
+      // financialCalculations.js via hasClientValue().
+      financials: {
+        replacementCost: parseFloat(emp['Replacement Cost']) || emp.financials?.replacementCost || undefined,
+        vacancyDays: parseFloat(emp['Vacancy Days']) || emp.financials?.vacancyDays || undefined,
+        dailyLoadedLaborCost: parseFloat(emp['Daily Loaded Labor Cost']) || emp.financials?.dailyLoadedLaborCost || undefined,
+        overtimeOrContractCost: parseFloat(emp['Overtime Cost']) || emp.financials?.overtimeOrContractCost || undefined,
+        productivityDisruptionCost: parseFloat(emp['Productivity Disruption Cost']) || emp.financials?.productivityDisruptionCost || undefined,
+        annualSalary: parseFloat(emp['Annual Salary']) || parseFloat(emp['Salary']) || emp.financials?.annualSalary || undefined,
+        calibratedExitProbability: typeof emp.financials?.calibratedExitProbability === 'number'
+          ? emp.financials.calibratedExitProbability
+          : undefined,
+      },
     }));
+
+    // const mapResults = (results, startIndex = 0) => results.map((emp, index) => ({
+    //   ...emp,
+    //   employeeNumber: emp.employeeNumber || emp['Employee Number'] || (startIndex + index + 1),
+    //   categoryScores: {
+    //     'finances': emp.categoryScores?.['finances'] || 0,
+    //     'work life': emp.categoryScores?.['work life'] || 0,
+    //     'schedule': emp.categoryScores?.['schedule'] || 0,
+    //     'family': emp.categoryScores?.['family'] || 0,
+    //   },
+    //   totalScore: emp.overallScore || 0,
+    //   jobClass: emp.job_title || emp['Job Class'] || 'N/A',
+    //   department: emp.department || 'N/A',
+    //   hireDate: emp.hireDate || emp.last_hire_date || 'N/A',
+    //   termDate: emp.termDate || emp.termination_date || '',
+    //   retentionScore: emp.retentionScore || 0,
+    //   rightFitCandidate: emp.rightFitCandidate ?? (emp.retentionScore || 0) >= 20,
+    // }));
 
     const inputFileName = req.file.originalname;
     const fileExt = req.file.originalname.split('.').pop().toLowerCase();

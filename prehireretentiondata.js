@@ -43,7 +43,15 @@ const retentionDataSchema = new mongoose.Schema({
   
   overallScore: { type: Number, required: true, default: 0 },
 
- 
+  financials: {
+    replacementCost: { type: Number, default: null },
+    vacancyDays: { type: Number, default: null },
+    dailyLoadedLaborCost: { type: Number, default: null },
+    overtimeOrContractCost: { type: Number, default: null },
+    productivityDisruptionCost: { type: Number, default: null },
+    annualSalary: { type: Number, default: null },
+    calibratedExitProbability: { type: Number, default: null },
+  },
   riskLevel: { type: String, default: 'Low' },
   improvementArea: String,
   possibleImprovedScore: { type: Number, default: 0 }

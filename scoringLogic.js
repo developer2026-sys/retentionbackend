@@ -1609,44 +1609,98 @@ sendProgress(
     rightFitCandidate ? 'yes' : 'no'
   }`
 );
+
 let employeeData = {
-name: emp['Employee Name (Last Suffix, First MI)'] || 'N/A',
-email: emp['E-mail Address'] || 'N/A',
-last_hire_date: emp['Last Hire Date'] || emp['Hire Date'] || 'N/A',
-job_start: emp['Job Start'] || 'N/A',
-termination_date: termDate || 'N/A',
-retentionScore,
-rightFitCandidate,
-termination_reason: emp['Termination Reason'] || 'N/A',
-employement_status: emp['Employment Status'] || 'N/A',
-date_of_birth: birth_date && birth_date !== 'N/A' ? birth_date : null,
-job_title: matchData?.job_title || emp['Job Title'] || emp['Job Class'] || 'N/A',
-department: emp['Department'] || 'N/A',
-facility: (emp['Facility'] || emp['Entity'] || emp['Subsidiary'] || 'N/A'),
-organization: emp['Organization'] || 'N/A',
-division: emp['Division'] || 'N/A',
-hireDate: hireDate && hireDate !== 'N/A' ? hireDate : null,
-termDate: termDate && termDate !== 'N/A' ? termDate : null,
-salaryRange: emp['Salary Range'] || 'N/A',
-categoryScores: categoryScores || {},
-overallScore: overallScore || 0,
-phone: phone || 'N/A',
-financeScore, scheduleScore, wlbScore, familyScore,
-// Points breakdown
-agePoints, distancePoints, tenurePoints, turnoverPoints,
-financePoints, schedulePoints, wlbPoints, familyPoints,
-// Computed
-retentionScore,
-rightFitCandidate,
-socialData: {
-linkedin_url: matchData?.linkedin_url || null,
-linkedin_username: matchData?.linkedin_username || null,
-twitter_url: matchData?.twitter_url || null,
-twitter_username: matchData?.twitter_username || null,
-facebook_url: matchData?.facebook_url || null,
-facebook_username: matchData?.facebook_username || null,
-},
-};
+  name: emp['Employee Name (Last Suffix, First MI)'] || 'N/A',
+  email: emp['E-mail Address'] || 'N/A',
+  last_hire_date: emp['Last Hire Date'] || emp['Hire Date'] || 'N/A',
+  job_start: emp['Job Start'] || 'N/A',
+  termination_date: termDate || 'N/A',
+  retentionScore,
+  rightFitCandidate,
+  termination_reason: emp['Termination Reason'] || 'N/A',
+  employement_status: emp['Employment Status'] || 'N/A',
+  date_of_birth: birth_date && birth_date !== 'N/A' ? birth_date : null,
+  job_title: matchData?.job_title || emp['Job Title'] || emp['Job Class'] || 'N/A',
+  department: emp['Department'] || 'N/A',
+  facility: (emp['Facility'] || emp['Entity'] || emp['Subsidiary'] || 'N/A'),
+  organization: emp['Organization'] || 'N/A',
+  division: emp['Division'] || 'N/A',
+  hireDate: hireDate && hireDate !== 'N/A' ? hireDate : null,
+  termDate: termDate && termDate !== 'N/A' ? termDate : null,
+  salaryRange: emp['Salary Range'] || 'N/A',
+  categoryScores: categoryScores || {},
+  overallScore: overallScore || 0,
+  phone: phone || 'N/A',
+  financeScore, scheduleScore, wlbScore, familyScore,
+  // Points breakdown
+  agePoints, distancePoints, tenurePoints, turnoverPoints,
+  financePoints, schedulePoints, wlbPoints, familyPoints,
+  // Computed
+  retentionScore,
+  rightFitCandidate,
+  socialData: {
+  linkedin_url: matchData?.linkedin_url || null,
+  linkedin_username: matchData?.linkedin_username || null,
+  twitter_url: matchData?.twitter_url || null,
+  twitter_username: matchData?.twitter_username || null,
+  facebook_url: matchData?.facebook_url || null,
+  facebook_username: matchData?.facebook_username || null,
+  },
+  // NEW: client-specific financial inputs, read straight from the upload
+  // row when the client provides them. Every field is left `undefined`
+  // (not 0) when absent, so calculatePotentialLoss's hasClientValue()
+  // check correctly falls through to the industry benchmark instead of
+  // silently treating a missing column as $0.
+  financials: {
+    replacementCost: parseFloat(emp['Replacement Cost']) || undefined,
+    vacancyDays: parseFloat(emp['Vacancy Days']) || undefined,
+    dailyLoadedLaborCost: parseFloat(emp['Daily Loaded Labor Cost']) || undefined,
+    overtimeOrContractCost: parseFloat(emp['Overtime Cost']) || undefined,
+    productivityDisruptionCost: parseFloat(emp['Productivity Disruption Cost']) || undefined,
+    annualSalary: parseFloat(emp['Annual Salary']) || parseFloat(emp['Salary']) || undefined,
+    calibratedExitProbability: undefined, // only ever set once a validated model exists
+  },
+  };
+  
+// let employeeData = {
+// name: emp['Employee Name (Last Suffix, First MI)'] || 'N/A',
+// email: emp['E-mail Address'] || 'N/A',
+// last_hire_date: emp['Last Hire Date'] || emp['Hire Date'] || 'N/A',
+// job_start: emp['Job Start'] || 'N/A',
+// termination_date: termDate || 'N/A',
+// retentionScore,
+// rightFitCandidate,
+// termination_reason: emp['Termination Reason'] || 'N/A',
+// employement_status: emp['Employment Status'] || 'N/A',
+// date_of_birth: birth_date && birth_date !== 'N/A' ? birth_date : null,
+// job_title: matchData?.job_title || emp['Job Title'] || emp['Job Class'] || 'N/A',
+// department: emp['Department'] || 'N/A',
+// facility: (emp['Facility'] || emp['Entity'] || emp['Subsidiary'] || 'N/A'),
+// organization: emp['Organization'] || 'N/A',
+// division: emp['Division'] || 'N/A',
+// hireDate: hireDate && hireDate !== 'N/A' ? hireDate : null,
+// termDate: termDate && termDate !== 'N/A' ? termDate : null,
+// salaryRange: emp['Salary Range'] || 'N/A',
+// categoryScores: categoryScores || {},
+// overallScore: overallScore || 0,
+// phone: phone || 'N/A',
+// financeScore, scheduleScore, wlbScore, familyScore,
+// // Points breakdown
+// agePoints, distancePoints, tenurePoints, turnoverPoints,
+// financePoints, schedulePoints, wlbPoints, familyPoints,
+// // Computed
+// retentionScore,
+// rightFitCandidate,
+// socialData: {
+// linkedin_url: matchData?.linkedin_url || null,
+// linkedin_username: matchData?.linkedin_username || null,
+// twitter_url: matchData?.twitter_url || null,
+// twitter_username: matchData?.twitter_username || null,
+// facebook_url: matchData?.facebook_url || null,
+// facebook_username: matchData?.facebook_username || null,
+// },
+// };
 
 
 
