@@ -8,15 +8,14 @@ function determineRiskLevel(overallScore) {
   return 'Low';
 }
 
-// Converts MM/DD/YYYY → YYYY-MM-DD for Airtable Date fields
-// Returns null for empty, 'N/A', or invalid values
+
 function toDate(val) {
   if (!val || val === 'N/A' || val === '') return null;
   const parts = val.split('/');
   if (parts.length === 3) {
     return `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
   }
-  return val; // already in YYYY-MM-DD or other format
+  return val; 
 }
 
 function buildFields(employeeData) {
@@ -36,7 +35,7 @@ function buildFields(employeeData) {
     'Date of Birth':      toDate(employeeData.date_of_birth),
     'Salary Range':       employeeData.salaryRange        || '',
 
-    // Scores
+   
     'Overall Score':      employeeData.overallScore      || 0,
     'Retention Score':    employeeData.retentionScore    || 0,
     'Right Fit':          employeeData.rightFitCandidate || false,
@@ -46,7 +45,7 @@ function buildFields(employeeData) {
     'Schedule Score':     employeeData.categoryScores?.['schedule']   || 0,
     'Risk Level':         determineRiskLevel(employeeData.overallScore),
 
-    // Points breakdown
+    
     'Age Points':         employeeData.agePoints      || 0,
     'Distance Points':    employeeData.distancePoints || 0,
     'Tenure Points':      employeeData.tenurePoints   || 0,
@@ -56,7 +55,7 @@ function buildFields(employeeData) {
     'WLB Points':         employeeData.wlbPoints      || 0,
     'Family Points':      employeeData.familyPoints   || 0,
 
-    // Social Media
+  
     'LinkedIn URL':       employeeData.socialData?.linkedin_url       || '',
     'LinkedIn Username':  employeeData.socialData?.linkedin_username  || '',
     'Twitter URL':        employeeData.socialData?.twitter_url        || '',

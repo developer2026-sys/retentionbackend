@@ -364,9 +364,9 @@ return base
 }
 
 function determineRiskLevel(overallScore, hasData) {
-// If no keywords matched anywhere (no data/no signal), don't call it High Risk
+
 if (!hasData) return 'Low';
-// Lower scores = Higher risk (more negative keywords found)
+
 if (overallScore <= 3) return 'High';
 if (overallScore <= 6) return 'Medium';
 return 'Low';
@@ -398,15 +398,15 @@ function calculatePossibleImprovement(categoryScores) {
 const scores = Object.values(categoryScores);
 if (scores.length === 0) return 0;
 
-// Find the highest risk category (highest score = most issues)
+
 const maxScore = Math.max(...scores);
-// Calculate average of other categories
+
 const otherScores = scores.filter(s => s !== maxScore);
 const avgOthers = otherScores.length > 0
 ? otherScores.reduce((a, b) => a + b, 0) / otherScores.length
 : 0;
 
-// Possible improvement if the highest risk category is reduced to average
+
 return (avgOthers * scores.length / 100 * 10).toFixed(2);
 }
 
@@ -414,7 +414,7 @@ function determineCategoryOfConcern(categoryScores) {
 const entries = Object.entries(categoryScores);
 if (entries.length === 0) return 'N/A';
 
-// Find category with highest score (most problematic)
+
 const highest = entries.reduce((max, curr) => curr[1] > max[1] ? curr : max);
 return highest[0];
 }
@@ -441,7 +441,7 @@ async function generateOutputFile(results, outputFileName) {
   const ws = XLSX.utils.json_to_sheet(outputData);
   XLSX.utils.book_append_sheet(wb, ws, 'Employee Risk Analysis');
   
-  // Use the full path that's passed in
+  
   const dir = path.dirname(outputFileName);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -455,14 +455,14 @@ async function generateOutputFile(results, outputFileName) {
 
 
 
-// Optimized function to fetch all posts once per employee
+
 async function fetchAllSocialMediaPosts(socialMedia) {
 const rapidApiErrors = [];
 
 try {
 const allPosts = [];
 
-// LinkedIn posts
+
 console.log("SOCIAL MEDIA")
 console.log(socialMedia)
 if (socialMedia.linkedin_url) {
@@ -523,14 +523,13 @@ cutoffDate60.setDate(cutoffDate60.getDate() - 60);
 console.log(`[LINKEDIN] 📅 Cutoff date (60 days ago): ${cutoffDate60.toISOString()}`);
 console.log(`[LINKEDIN] 📅 Current date: ${new Date().toISOString()}`);
 
-// Helper: get the effective date for a post (reposted date for reshares, posted otherwise)
+
 const getEffectiveDate = (post) => {
   if (post.reshared && post.reposted) return new Date(post.reposted);
   if (post.posted) return new Date(post.posted);
   return null;
 };
 
-// Stats counters
 let filterStats = { noContent: 0, tooOld: 0, kept: 0, reshareKept: 0 };
 
 const pagePosts = data
@@ -555,7 +554,7 @@ const pagePosts = data
     return true;
   })
   .map(post => {
-    // Combine resharer_comment (what user wrote) + original text (what they reshared)
+ 
     const parts = [];
     if (post.resharer_comment) parts.push(post.resharer_comment);
     if (post.text) parts.push(post.text);
@@ -578,12 +577,7 @@ console.log("LINKELDINPOSTS")
 console.log(linkedinPosts)
 console.log(`[LINKEDIN] Page ${pageCount} | This page: ${pagePosts.length} posts | Total so far: ${linkedinPosts.length} | Has more: ${paging?.pagination_token && data.length === paging.count ? 'YES' : 'NO'}`);
 
-// Check if the oldest post on this page is already beyond 60 days
-// Find the truly oldest post on this page using effective date
-// (don't rely on array order — reshares can mix dates)
-// Check if the oldest post on this page is already beyond 60 days
-// Find the truly oldest post on this page using effective date
-// (don't rely on array order — reshares can mix dates)
+
 const datedPosts = data
   .map(p => ({ post: p, date: getEffectiveDate(p) }))
   .filter(x => x.date);
@@ -629,7 +623,7 @@ console.error('[LINKEDIN] ❌ Error:', error.message);
 }
 }
 
-// Twitter posts
+
 if (socialMedia.twitter_username) {
 try {
 const twitterOptions = {
@@ -708,11 +702,10 @@ const entries = instructions
 const twitterCutoff = new Date();
 twitterCutoff.setDate(twitterCutoff.getDate() - 60);
 
-// Helper: extract all tweet legacy objects from entries (handles tweets + conversation modules)
 const extractLegacies = (entries) => {
   const legacies = [];
   for (const entry of entries) {
-    // Case 1: direct tweet entry
+  
     if (entry.entryId?.startsWith("tweet-")) {
       const legacy = entry.content?.itemContent?.tweet_results?.result?.legacy;
       if (legacy?.full_text) legacies.push(legacy);
@@ -781,17 +774,12 @@ const newCursor = cursorEntry?.content?.value
 
 console.log(`[TWITTER] Page ${pageCount} | This page: ${pagePosts.length} posts | Total so far: ${twitterPosts.length} | Has more: ${newCursor ? 'YES' : 'NO'}`);
 
-// Stop if cursor hasn't changed (prevents infinite loop of repeated posts)
+
 if (!newCursor || newCursor === cursor) {
   console.log(`[TWITTER] ⛔ Cursor unchanged or null — stopping pagination`);
   break;
 }
 
-// Stop paginating if the oldest tweet on this page is beyond 60 days
-// Stop paginating if the oldest tweet on this page is beyond 60 days
-// Sort by date to find the actual oldest (API order isn't guaranteed strict desc with pinned tweets)
-// Stop paginating if the oldest tweet on this page is beyond 60 days
-// Sort by date to find the actual oldest (API order isn't guaranteed strict desc with pinned tweets)
 const datedLegacies = allLegacies.filter(l => l.created_at);
 console.log(`[TWITTER] 🔎 Pagination check: ${datedLegacies.length}/${allLegacies.length} tweets have a usable date`);
 
@@ -830,7 +818,7 @@ console.error('[TWITTER] ❌ Error:', error.message);
 }
 }
 
-// Facebook posts
+
 if (socialMedia.facebook_username) {
 try {
   const rawFacebookUrl = socialMedia.facebook_url || `https://facebook.com/${socialMedia.facebook_username}`;
@@ -928,7 +916,7 @@ if (results.length === 0) {
   break;
 }
 
-// Verify date filter is being honored by the API
+
 const cutoffDate60 = new Date();
 cutoffDate60.setDate(cutoffDate60.getDate() - 60);
 let fbDateStats = { withinWindow: 0, outsideWindow: 0, noDate: 0 };
@@ -1008,7 +996,7 @@ if (age >= 25 && age <= 34) return 7;
 if (age >= 35 && age <= 44) return 5;
 if (age >= 45 && age <= 54) return 3;
 if (age >= 55 && age <= 64) return 1;
-return 0; // 65+
+return 0;
 }
 
 function calculateTenurePoints(hireDate) {
@@ -1023,7 +1011,7 @@ if (months <= 12) return 7;
 if (months <= 24) return 5;
 if (months <= 36) return 3;
 if (months <= 60) return -1;
-return -1; // 5+ years
+return -1; 
 }
 
 function calculateFinancePoints(score) {
@@ -1033,7 +1021,7 @@ if (score <= 5) return 1;
 if (score <= 6) return 0;
 if (score <= 7) return -1;
 if (score <= 8) return -3;
-return -7; // 9-10
+return -7; 
 }
 
 function calculateSchedulePoints(score) {
@@ -1041,8 +1029,8 @@ if (score <= 1) return 7;
 if (score <= 3) return 2;
 if (score <= 5) return 0;
 if (score <= 6) return -1;
-if (score <= 8) return -3; // ← was -5
-return -5; // 9-10
+if (score <= 8) return -3;
+return -5; 
 }
 
 
@@ -1052,7 +1040,7 @@ if (score <= 3) return 3;
 if (score <= 5) return 1;
 if (score <= 6) return 0;
 if (score <= 8) return -3;
-return -5; // 9-10
+return -5; 
 }
 
 function calculateFamilyPoints(score) {
@@ -1061,11 +1049,11 @@ if (score <= 4) return 3;
 if (score <= 6) return 0;
 if (score <= 7) return -1;
 if (score <= 8) return -3;
-return -5; // 9-10
+return -5; 
 }
 
 function calculateTurnoverPoints(termDate) {
-// If employee has a term date, higher turnover risk
+
 if (termDate && termDate !== 'N/A' && termDate !== '') return 9;
 return 6;
 }
@@ -1622,7 +1610,7 @@ let employeeData = {
   employement_status: emp['Employment Status'] || 'N/A',
   date_of_birth: birth_date && birth_date !== 'N/A' ? birth_date : null,
   job_title: matchData?.job_title || emp['Job Title'] || emp['Job Class'] || 'N/A',
-  department: emp['Department'] || 'N/A',
+  department: emp['Department Name'] || emp['Department'] || 'N/A',
   facility: (emp['Facility'] || emp['Entity'] || emp['Subsidiary'] || 'N/A'),
   organization: emp['Organization'] || 'N/A',
   division: emp['Division'] || 'N/A',
@@ -1810,7 +1798,7 @@ termination_reason: emp['Termination Reason'] || 'N/A',
 employement_status: emp['Employment Status'] || 'N/A',
 date_of_birth: emp['Date of Birth'] || 'N/A',
 job_title: emp['Job Title'] || 'N/A',
-department: emp['Department'] || 'N/A',
+department: emp['Department Name'] || emp['Department'] || 'N/A',
 facility: (emp['Facility'] || emp['Entity'] || emp['Subsidiary'] || 'N/A'),
 phone: emp['Home Phone (Formatted)'] || emp['Phone'] || emp['Mobile'] || 'N/A',
 

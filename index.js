@@ -45,14 +45,14 @@ function updateEnrichProgress(progressId, message, status = 'running') {
     time: new Date().toISOString(),
   });
   enrichProgress.set(progressId, current);
-  // Remove completed jobs after 10 minutes.
+  
   if (status === 'completed' || status === 'failed') {
     setTimeout(() => {
       enrichProgress.delete(progressId);
     }, 10 * 60 * 1000);
   }
 }
-// The frontend polls this endpoint while /api/enrich is running.
+
 app.get('/api/enrich-progress/:progressId', middleware, (req, res) => {
   const progress = enrichProgress.get(req.params.progressId);
   if (!progress) {
@@ -164,10 +164,7 @@ app.post('/api/enrich', upload.single('employeeFile'), middleware, async (req, r
       termDate: emp.termDate || emp.termination_date || '',
       retentionScore: emp.retentionScore || 0,
       rightFitCandidate: emp.rightFitCandidate ?? (emp.retentionScore || 0) >= 20,
-      // NEW: carry through whatever financial inputs the source row/DB record
-      // actually has, so FinancialImpactDashboard isn't 100% benchmark-driven.
-      // Any field left undefined here correctly falls back to benchmark in
-      // financialCalculations.js via hasClientValue().
+      
       financials: {
         replacementCost: parseFloat(emp['Replacement Cost']) || emp.financials?.replacementCost || undefined,
         vacancyDays: parseFloat(emp['Vacancy Days']) || emp.financials?.vacancyDays || undefined,
